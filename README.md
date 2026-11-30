@@ -18,6 +18,7 @@ A self-hosted, end-to-end encrypted password manager — a replacement for Bitwa
 | `packages/core` | Shared TypeScript: crypto, vault model, sync client, TOTP, generator, importer      |
 | `apps/server`   | Sync server (Node 22 + Fastify + SQLite). Stores only encrypted blobs.              |
 | `apps/app`      | The app: React UI + Tauri shell (`src-tauri/`) for desktop and mobile               |
+| `apps/extension`| Browser extension for Firefox and Chromium browsers (fill and copy logins)          |
 | `deploy`        | Docker Compose with Caddy for automatic HTTPS, and a backup script                  |
 
 ## 1. Run the sync server
@@ -92,6 +93,14 @@ pnpm tauri ios init          # once
 pnpm tauri ios build
 ```
 
+**Browser extension** (Firefox, Brave, Vivaldi, Chrome, Edge):
+
+```bash
+pnpm --filter @pm/extension build
+```
+
+See [apps/extension/README.md](apps/extension/README.md) for how to load it in each browser.
+
 ## 3. Move from Bitwarden
 
 1. In Bitwarden: **Tools → Export vault → File format: `.json`** (the unencrypted one).
@@ -115,5 +124,5 @@ pnpm typecheck
 
 ## Not (yet) included
 
-Browser extension / autofill, passkeys, sharing between users, file attachments, emergency access, biometric
+Automatic (no-click) autofill and saving new logins from the browser, passkeys, sharing between users, file attachments, emergency access, biometric
 unlock. The core and sync protocol are designed so these can be added without changing the encryption format.

@@ -1,0 +1,24 @@
+{
+  "name": "@pm/extension",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p . && node scripts/build.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@pm/core": "workspace:*",
+    "tldts": "^7.6.4",
+    "webextension-polyfill": "^0.12.0"
+  },
+  "devDependencies": {
+    "@pm/server": "workspace:*",
+    "@types/node": "^22.20.6",
+    "@types/webextension-polyfill": "^0.12.6",
+    "typescript": "^5.9.0",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.1"
+  }
+}
