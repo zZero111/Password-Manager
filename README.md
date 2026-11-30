@@ -40,6 +40,9 @@ sed -i 's/SIGNUPS=open/SIGNUPS=closed/' .env && docker compose up -d
 **Back up** the server regularly with `deploy/backup.sh`. The backup contains only encrypted data, but you need it to
 restore your vault if the server is lost (each device also keeps a full encrypted copy).
 
+**No domain, home server on Tailscale?** [`deploy/wyse`](deploy/wyse/README.md) runs it as a systemd service reachable
+only from your own Tailscale devices, with HTTPS from Tailscale and nightly backups.
+
 Server environment variables:
 
 | Variable      | Default  | Meaning                                                         |
