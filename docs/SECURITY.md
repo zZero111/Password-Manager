@@ -52,6 +52,20 @@ The server **cannot** see item names, usernames, passwords, URLs, notes or folde
 - The Tauri shell has a strict CSP (no remote scripts; WASM allowed for Argon2) and only the clipboard, save-dialog and
   write-file permissions.
 
+## Browser extension
+
+- Decrypted data exists only in the extension's background context (Chromium service worker / Firefox background
+  page), never in extension storage. The background stores the same thing the app does: encrypted vault + token,
+  in the extension origin's IndexedDB (not readable by content scripts).
+- It locks after the chosen inactivity time, when the screen locks, and whenever the browser suspends the
+  background (its memory is discarded).
+- Permissions: `activeTab` + `scripting` (a page is touched only after the person clicks the toolbar button), and
+  the server's origin requested at sign-in as an optional host permission.
+- Fill happens only on click, only for Logins whose website has the page's registrable domain (Public Suffix
+  List, private suffixes included), never from an `https://` Login into an `http://` page, and the page's origin
+  is re-checked inside the frame right before filling. Only the extension's own popup may ask the background for
+  secrets.
+
 ## Server hardening
 
 - Bearer-token auth (no cookies, so no CSRF). Tokens are 256-bit random values stored as SHA-256 hashes; each device
