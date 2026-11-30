@@ -191,3 +191,25 @@ footer select {
   align-items: center;
   justify-content: space-between;
 }
+.details:empty {
+  display: none;
+}
+.details {
+  margin-top: 6px;
+  display: grid;
+  gap: 4px;
+}
+.reveal {
+  font-size: 12px;
+  background: var(--row);
+  border-radius: 4px;
+  padding: 4px 6px;
+}
+.reveal .label {
+  color: var(--muted);
+}
+.reveal code {
+  font: 13px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  word-break: break-all;
+  user-select: all;
+}

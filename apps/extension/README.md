@@ -7,7 +7,8 @@ Chrome, Edge). It signs in to your own Keyhold server, like the desktop app, and
 What it does:
 
 - **Sign in** with your server address, email and master password; **unlock** and **lock**.
-- **Search** your logins; **copy** the username, password or verification (TOTP) code.
+- **Search** your logins; **copy** the username, password or verification (TOTP) code, or **show** the username
+  or password in the popup (a shown password hides itself again after 30 seconds).
 - **Fill** the login form on the page you're on, but only when you click **Fill**, and only for logins saved
   for that website. Keyhold never fills anything by itself.
 

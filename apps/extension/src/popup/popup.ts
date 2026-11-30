@@ -13,6 +13,8 @@ import {
 // shows it. Item text is only ever put into the page with textContent.
 
 const app = document.getElementById("app")!;
+/** How long a shown password stays on screen. */
+const REVEAL_SECONDS = 30;
 
 async function send<R extends Request>(req: R): Promise<Responses[R["type"]]> {
   const reply = (await browser.runtime.sendMessage(req)) as Reply<Responses[R["type"]]> | undefined;
@@ -221,8 +223,40 @@ async function showVault(status: Status) {
     }
   };
 
-  const row = (item: ItemSummary) =>
-    h(
+  /**
+   * A "Show …" button that reveals a value under the row and hides it on a
+   * second click. Passwords hide themselves again after REVEAL_SECONDS.
+   */
+  const revealer = (item: ItemSummary, field: "username" | "password", label: string, details: HTMLElement) => {
+    const line = h("div", { class: "reveal" });
+    let hideTimer: ReturnType<typeof setTimeout> | undefined;
+    const button = h("button", { type: "button", "aria-expanded": "false" }, `Show ${label}`);
+    const hide = () => {
+      clearTimeout(hideTimer);
+      line.remove();
+      line.textContent = "";
+      button.textContent = `Show ${label}`;
+      button.setAttribute("aria-expanded", "false");
+    };
+    button.addEventListener("click", async () => {
+      if (line.isConnected) return hide();
+      try {
+        const value = field === "username" ? item.username : (await send({ type: "secret", id: item.id, field })).value;
+        line.replaceChildren(h("span", { class: "label" }, `${label[0]!.toUpperCase()}${label.slice(1)}: `), h("code", {}, value));
+        details.append(line);
+        button.textContent = `Hide ${label}`;
+        button.setAttribute("aria-expanded", "true");
+        if (field === "password") hideTimer = setTimeout(hide, REVEAL_SECONDS * 1000);
+      } catch (e) {
+        await recover(e, say);
+      }
+    });
+    return button;
+  };
+
+  const row = (item: ItemSummary) => {
+    const details = h("div", { class: "details" });
+    return h(
       "li",
       { class: item.matchesPage ? "match" : "" },
       h("div", { class: "name" }, item.name || "(no name)"),
@@ -234,8 +268,12 @@ async function showVault(status: Status) {
         item.username && h("button", { type: "button", onclick: () => copy(item, "username", "Username") }, "Copy username"),
         item.hasPassword && h("button", { type: "button", onclick: () => copy(item, "password", "Password") }, "Copy password"),
         item.hasTotp && h("button", { type: "button", onclick: () => copy(item, "totp", "Code") }, "Copy code"),
+        item.username && revealer(item, "username", "username", details),
+        item.hasPassword && revealer(item, "password", "password", details),
       ),
+      details,
     );
+  };
 
   let seq = 0;
   const refresh = async () => {
