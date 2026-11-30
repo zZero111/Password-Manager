@@ -1,5 +1,5 @@
 /**
- * Auto-lock after a period without use. Activity is anything the popup does
+ * Auto-lock after a period without use (a timeout of 0 means never). Activity is anything the popup does
  * while the vault is unlocked. Besides the timer, `expired()` is checked before
  * every request, so a timer delayed by the computer sleeping can't keep the
  * vault open.
@@ -30,7 +30,7 @@ export class AutoLock {
     if (!this.running) return;
     this.lastActivity = this.now();
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.fire(), this.timeoutMs);
+    if (this.timeoutMs > 0) this.timer = setTimeout(() => this.fire(), this.timeoutMs);
   }
 
   stop(): void {
@@ -43,13 +43,15 @@ export class AutoLock {
     this.timeoutMs = ms;
     if (this.running) {
       clearTimeout(this.timer);
+      this.timer = undefined;
+      if (ms <= 0) return;
       const left = Math.max(0, this.lastActivity + ms - this.now());
       this.timer = setTimeout(() => this.fire(), left);
     }
   }
 
   expired(): boolean {
-    return this.running && this.now() - this.lastActivity >= this.timeoutMs;
+    return this.running && this.timeoutMs > 0 && this.now() - this.lastActivity >= this.timeoutMs;
   }
 
   private fire(): void {

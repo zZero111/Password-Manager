@@ -1,5 +1,5 @@
 import browser, { type Runtime } from "webextension-polyfill";
-import { AUTO_LOCK_CHOICES, type Reply, type Request, type Responses } from "../shared/messages";
+import { AUTO_LOCK_CHOICES, AUTO_LOCK_NEVER, type Reply, type Request, type Responses } from "../shared/messages";
 import { Controller, describeError } from "./controller";
 import { fillPage } from "./fill";
 import { pageSite, siteLabel } from "./match";
@@ -120,8 +120,8 @@ browser.runtime.onMessage.addListener((message: unknown, sender: Runtime.Message
   );
 });
 
-// Lock when the computer's screen is locked, and before the browser suspends us.
+// Lock when the computer's screen is locked (unless auto-lock is Never), and before the browser suspends us.
 browser.idle.onStateChanged.addListener((state) => {
-  if (state === "locked") controller.lock();
+  if (state === "locked" && controller.autoLockMinutes !== AUTO_LOCK_NEVER) controller.lock();
 });
 browser.runtime.onSuspend?.addListener(() => controller.lock());

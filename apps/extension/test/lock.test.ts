@@ -58,6 +58,29 @@ describe("AutoLock", () => {
     expect(lock.expired()).toBe(true);
   });
 
+  it("never fires when the timeout is 0 (Never)", () => {
+    const onExpire = vi.fn();
+    const lock = new AutoLock(0, onExpire);
+    lock.start();
+    vi.advanceTimersByTime(24 * 60 * 60_000);
+    expect(onExpire).not.toHaveBeenCalled();
+    expect(lock.expired()).toBe(false);
+  });
+
+  it("switching to Never cancels a pending lock, and back again restarts it", () => {
+    const onExpire = vi.fn();
+    const lock = new AutoLock(60_000, onExpire);
+    lock.start();
+    vi.advanceTimersByTime(30_000);
+    lock.setTimeoutMs(0);
+    vi.advanceTimersByTime(10 * 60_000);
+    expect(onExpire).not.toHaveBeenCalled();
+    lock.setTimeoutMs(60_000);
+    lock.touch();
+    vi.advanceTimersByTime(60_000);
+    expect(onExpire).toHaveBeenCalledOnce();
+  });
+
   it("applies a shorter timeout counting from the last activity", () => {
     const onExpire = vi.fn();
     const lock = new AutoLock(15 * 60_000, onExpire);
@@ -176,6 +199,20 @@ describe("Controller lock / unlock", () => {
     now += 60_000;
     expect((await c.status()).phase).toBe("locked");
     await expect(c.list("")).rejects.toThrow(/locked/);
+  });
+
+  it("with auto-lock Never, stays unlocked until locked by hand or the background ends", async () => {
+    const storage = new MemoryStorage();
+    let now = 1_000_000;
+    const c = new Controller({ storage, deviceName: "Test", autoLockMinutes: 0, now: () => now });
+    await c.signIn(url, EMAIL, PASSWORD);
+    now += 12 * 60 * 60_000;
+    expect((await c.status()).phase).toBe("unlocked");
+    expect(await c.list("bank")).toHaveLength(1);
+    c.lock();
+    expect((await c.status()).phase).toBe("locked");
+    // Browser closed / background gone: a new background starts Locked even with Never.
+    expect((await make(storage).status()).phase).toBe("locked");
   });
 
   it("fills only on the Login's own site", async () => {

@@ -78,7 +78,10 @@ the same add-on. The add-on id (`keyhold-extension@zzero111`, set in `scripts/bu
 - **What is stored** is the same as the desktop app stores: the encrypted vault and the login token, in the
   extension's own IndexedDB. Web pages and content scripts can't read it.
 - **It locks itself**: after the auto-lock time you choose in the popup (1–60 minutes, default 15) without use,
-  when your computer's screen is locked, and whenever the browser shuts down Keyhold's background. When unlocked
+  when your computer's screen is locked, and whenever the browser shuts down Keyhold's background.
+  Choose **Lock only when the browser closes** to stop the timer and the screen-lock lock: you then type the
+  master password once per browser session. Anyone using your unlocked computer can open the vault meanwhile.
+  It never stays unlocked across a browser restart, because that would mean saving the key on disk. When unlocked
   it keeps the background awake so the auto-lock time decides, but if the browser stops it anyway the vault is
   simply locked.
 - **Few permissions**: Keyhold can only touch a page after you click its button on that page (`activeTab`), and

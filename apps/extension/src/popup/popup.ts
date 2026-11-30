@@ -268,7 +268,11 @@ async function showVault(status: Status) {
       },
     },
     ...AUTO_LOCK_CHOICES.map((m) =>
-      h("option", { value: String(m), selected: m === status.autoLockMinutes }, `Lock after ${m} min`),
+      h(
+        "option",
+        { value: String(m), selected: m === status.autoLockMinutes },
+        m === 0 ? "Lock only when the browser closes" : `Lock after ${m} min`,
+      ),
     ),
   );
 

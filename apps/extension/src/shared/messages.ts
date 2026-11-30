@@ -61,5 +61,7 @@ export interface Responses {
 
 export type Reply<T> = { ok: true; value: T } | { ok: false; error: string };
 
-export const AUTO_LOCK_CHOICES = [1, 5, 15, 30, 60] as const;
+/** Minutes without use before locking; 0 = Never (stays unlocked until the browser closes). */
+export const AUTO_LOCK_CHOICES = [1, 5, 15, 30, 60, 0] as const;
+export const AUTO_LOCK_NEVER = 0;
 export const DEFAULT_AUTO_LOCK_MINUTES = 15;

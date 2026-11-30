@@ -58,7 +58,8 @@ The server **cannot** see item names, usernames, passwords, URLs, notes or folde
   page), never in extension storage. The background stores the same thing the app does: encrypted vault + token,
   in the extension origin's IndexedDB (not readable by content scripts).
 - It locks after the chosen inactivity time, when the screen locks, and whenever the browser suspends the
-  background (its memory is discarded).
+  background (its memory is discarded). The person may choose "Lock only when the browser closes", which turns
+  off the timer and the screen-lock lock; the key still never leaves memory, so a browser restart always locks.
 - Permissions: `activeTab` + `scripting` (a page is touched only after the person clicks the toolbar button), and
   the server's origin requested at sign-in as an optional host permission.
 - Fill happens only on click, only for Logins whose website has the page's registrable domain (Public Suffix
