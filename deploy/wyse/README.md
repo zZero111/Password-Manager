@@ -31,7 +31,7 @@ sudo bash ~/Password-Manager/deploy/wyse/setup_wyse.sh --close-signups
 | Settings        | `/etc/keyhold/keyhold.env` (then `sudo systemctl restart keyhold`)           |
 | Vault database  | `/var/lib/keyhold/vault.db` (folder readable only by the `keyhold` user)     |
 | HTTPS address   | `https://<machine>.<tailnet>.ts.net` via `tailscale serve` (use this in the apps) |
-| HTTP address    | `http://<tailscale-ip>:8743` via `tailscale serve` (PC only; Tailscale encrypts it) |
+| HTTP address    | `http://<machine>.<tailnet>.ts.net:8743` (by name, not IP) via `tailscale serve` (PC only; Tailscale encrypts it) |
 | Backups         | nightly `keyhold-backup.timer`: 7 in `/var/backups/keyhold`, 90 in `/srv/media/Backups/Keyhold` |
 
 The HTTPS address needs **MagicDNS** and **HTTPS Certificates** switched on in the Tailscale admin

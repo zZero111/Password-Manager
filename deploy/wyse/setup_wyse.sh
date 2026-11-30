@@ -11,7 +11,7 @@
 #   - Tailscale "serve", so the server is reachable ONLY from your own
 #     Tailscale devices:
 #       https://<wyse>.<tailnet>.ts.net        (use this in the apps)
-#       http://<tailscale-ip>:8743             (PC fallback; still encrypted by Tailscale)
+#       http://<machine>:8743                  (PC fallback; still encrypted by Tailscale)
 #     It is not reachable from the home network without Tailscale, and
 #     nothing is opened to the internet.
 #
@@ -136,7 +136,7 @@ runuser -u "$ADMIN_USER" -- env -i HOME="$BUILD" PATH="$NODE_DIR/bin:/usr/bin:/b
   || die "The build failed (see the messages above)."
 [[ -s "$BUILD/apps/server/dist/server.js" ]] || die "The build didn't produce server.js."
 install -m 0644 -o root -g root "$BUILD/apps/server/dist/server.js" "$APP_DIR/server.js"
-echo "Server installed to $APP_DIR/server.js ($(git -C "$REPO" log -1 --format='%h %s' 2>/dev/null || echo 'unknown version'))"
+echo "Server installed to $APP_DIR/server.js ($(git -c safe.directory='*' -C "$REPO" log -1 --format='%h %s' 2>/dev/null || echo 'unknown version'))"
 
 # ---------------------------------------------------------------- service
 step "Setting up the keyhold service"
@@ -281,7 +281,6 @@ echo "Backups run every night at about 03:30 (7 kept on the eMMC, 90 on the medi
 
 # ---------------------------------------------------------------- Tailscale serve
 step "Making the server reachable over Tailscale only"
-TS_IP="$(tailscale ip -4 | head -n1)"
 TS_NAME="$(tailscale status --json | jq -r '.CertDomains[0] // empty')"
 serve() { # tailscale serve waits forever if the feature is off, so time it out
   local out
@@ -317,7 +316,7 @@ if [[ "$HTTPS_OK" == yes ]]; then
   echo "  Server address (PC and phone)  $HTTPS_URL   <- type this into the Keyhold app"
 fi
 if [[ "$HTTP_OK" == yes ]]; then
-  echo "  PC fallback                    http://$TS_IP:$TAILNET_HTTP_PORT"
+  echo "  PC fallback                    http://${TS_NAME:-$(hostname)}:$TAILNET_HTTP_PORT   (by name; the IP gives 404)"
 fi
 cat <<EOF
   Only reachable from your Tailscale devices; keep Tailscale switched on.
