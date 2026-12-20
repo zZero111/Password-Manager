@@ -373,6 +373,22 @@ async function show(status: Status) {
   else await showVault(status);
 }
 
+/**
+ * The background didn't answer at all. That happens after an update when the
+ * browser is still running the old background (it keeps itself awake while
+ * unlocked). Restarting Keyhold loads the new one; the vault locks.
+ */
+function showNoAnswer(message: string) {
+  const restart = h("button", { type: "button" }, "Restart Keyhold");
+  restart.addEventListener("click", () => browser.runtime.reload());
+  render(
+    header(),
+    h("p", { class: "error" }, message),
+    h("p", { class: "muted" }, "If Keyhold was just updated, restart it. You'll need your master password again."),
+    restart,
+  );
+}
+
 send({ type: "status" })
   .then(show)
-  .catch((e: unknown) => render(header(), h("p", { class: "error" }, e instanceof Error ? e.message : String(e))));
+  .catch((e: unknown) => showNoAnswer(e instanceof Error ? e.message : String(e)));
