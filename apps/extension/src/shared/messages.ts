@@ -1,5 +1,9 @@
-// Messages between the popup and the background. Only the popup may send them
-// (the background checks the sender); content scripts and web pages cannot.
+// Messages to the background. The background checks who sent each one:
+// `Request` only from the popup, `MenuRequest` only from the suggestion box
+// page, `ContentRequest` only from Keyhold's own content script in a tab's top
+// frame. Web pages can't send any of them.
+
+import type { FieldKind } from "./fields";
 
 export type Phase = "signedOut" | "locked" | "unlocked";
 
@@ -14,6 +18,8 @@ export interface Status {
   disconnected?: boolean;
   /** One-off explanation shown on the next screen (e.g. why the vault was erased). */
   notice?: string;
+  /** Suggestion boxes in login fields are on (setting on and site access granted). */
+  inlineMenu?: boolean;
 }
 
 export interface ItemSummary {
@@ -40,7 +46,8 @@ export type Request =
   | { type: "list"; query: string; tabId?: number }
   | { type: "secret"; id: string; field: SecretField }
   | { type: "fill"; id: string; tabId: number }
-  | { type: "setAutoLock"; minutes: number };
+  | { type: "setAutoLock"; minutes: number }
+  | { type: "setInlineMenu"; enabled: boolean };
 
 export interface FillResult {
   filledUsername: boolean;
@@ -57,7 +64,36 @@ export interface Responses {
   secret: { value: string };
   fill: FillResult;
   setAutoLock: Status;
+  setInlineMenu: Status;
 }
+
+// ── Suggestion box ("inline menu") ───────────────────────────────────────
+
+/** From the content script, when a login field is focused or clicked. */
+export type ContentRequest = { type: "inlineOpen"; field: FieldKind };
+export type InlineOpenReply = { show: false } | { show: true; token: string; locked: boolean; rows: number };
+
+export interface InlineItem {
+  id: string;
+  name: string;
+  username: string;
+}
+
+/** From the suggestion box page (an extension page in an iframe). */
+export type MenuRequest = { type: "inlineList"; token: string } | { type: "inlineFill"; token: string; id: string };
+
+export interface MenuResponses {
+  inlineList: { locked: true } | { locked: false; items: InlineItem[]; site: string };
+  inlineFill: FillResult;
+}
+
+/** From the background to the content script. */
+export type ToContent =
+  | { type: "inlineDoFill"; token: string; origin: string; username: string; password: string }
+  | { type: "inlineClose" };
+
+/** Most suggestions shown in one box. */
+export const INLINE_MAX_ROWS = 5;
 
 export type Reply<T> = { ok: true; value: T } | { ok: false; error: string };
 

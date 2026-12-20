@@ -215,6 +215,19 @@ describe("Controller lock / unlock", () => {
     expect((await make(storage).status()).phase).toBe("locked");
   });
 
+  it("suggestions list only this site's Logins, without secrets, and nothing while Locked", async () => {
+    const storage = new MemoryStorage();
+    const c = make(storage);
+    await c.signIn(url, EMAIL, PASSWORD);
+    const items = await c.inlineSuggestions("https://github.com/login");
+    expect(items).toEqual([{ id: expect.any(String), name: "GitHub", username: "octo" }]);
+    expect(JSON.stringify(items)).not.toContain(SECRET);
+    expect(await c.inlineSuggestions("https://github.com.evil.net/login")).toEqual([]);
+    expect(await c.inlineSuggestions("http://github.com/login")).toEqual([]); // https Login, http page
+    c.lock();
+    expect(await c.inlineSuggestions("https://github.com/login")).toBeNull();
+  });
+
   it("fills only on the Login's own site", async () => {
     const storage = new MemoryStorage();
     const c = make(storage);

@@ -11,6 +11,17 @@ What it does:
   or password in the popup (a shown password hides itself again after 30 seconds).
 - **Fill** the login form on the page you're on, but only when you click **Fill**, and only for logins saved
   for that website. Keyhold never fills anything by itself.
+- **Suggestions in login fields** (optional, off until you turn it on): click a username, email or password
+  field and a small Keyhold box appears under it with your logins for that site. Click one to fill it. If
+  Keyhold is locked, the box offers to unlock.
+
+### Turning on suggestions in login fields
+
+Open the Keyhold popup, unlock, and tick **Suggest logins when I click a login field** at the bottom. The
+browser asks whether Keyhold may access your data on all websites; click **Allow**. That access is needed
+because the box has to appear on every site you log in to. Reload pages that were already open.
+
+Untick it to turn suggestions off again; Keyhold then gives that access back.
 
 Cards and secure notes aren't shown, and you can't add or edit items here yet. Use the app for that.
 
@@ -86,13 +97,19 @@ the same add-on. The add-on id (`keyhold-extension@zzero111`, set in `scripts/bu
   it keeps the background awake so the auto-lock time decides, but if the browser stops it anyway the vault is
   simply locked.
 - **Few permissions**: Keyhold can only touch a page after you click its button on that page (`activeTab`), and
-  it asks for access to your server's address only, when you sign in.
+  it asks for access to your server's address only, when you sign in. Access to all websites is asked for only
+  if you turn on suggestions in login fields.
 - **No fills on lookalike sites**: a login fills only on its own site, matched by registrable domain using the
   Public Suffix List. A login for `example.com` fills on `login.example.com`, but not on `example.com.evil.net`,
   `examp1e.com` or someone else's `github.io` site. A login saved with `https://` never fills on a plain
   `http://` page. Just before filling, the page's address is checked again, and frames from other sites
   inside the page are skipped.
 - **Only the popup can ask the background for passwords.** Web pages and scripts injected into pages can't.
+- **Suggestion boxes can't be read or faked by the page.** The box is a Keyhold page inside a sealed frame, so
+  the website can't see the list or click it for you. It shows names and usernames only. A password goes to the
+  page only after you click a login, only for that site, and only if the box was fully visible and on top for a
+  moment (a page can't hide it, or slide it under your mouse, to trick a click). Sign-up and 2FA code fields
+  don't get a box.
 
 Limits to know about:
 
@@ -100,6 +117,8 @@ Limits to know about:
   prefer **Fill**.
 - Login forms inside a frame from another website (some banks do this) aren't filled. Copy the password
   instead.
+- Suggestion boxes appear in the page itself, not inside frames, so logins inside a frame (even from the same
+  site) don't get one. Use **Fill** in the popup there.
 - A new sign-in from the extension shows up as its own device in the app (“Keyhold extension (Firefox)” etc.).
 
 ## Development

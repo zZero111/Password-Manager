@@ -42,7 +42,7 @@ function h<K extends keyof HTMLElementTagNameMap>(
 }
 
 function header(): HTMLElement {
-  return h("h1", {}, h("img", { src: "icons/32.png", alt: "" }), "Keyhold");
+  return h("h1", {}, h("img", { src: "../icons/32.png", alt: "" }), "Keyhold");
 }
 
 function render(...nodes: Child[]) {
@@ -160,6 +160,36 @@ function hostOf(url: string | undefined): string {
   } catch {
     return "";
   }
+}
+
+/** Every website, for the suggestion boxes (asked for only when they're turned on). */
+const ALL_SITES = ["https://*/*", "http://*/*"];
+
+/** "Suggest logins in login fields" switch: off by default because it needs access to every site. */
+function inlineSwitch(status: Status, say: (text: string, isError?: boolean) => void): HTMLElement {
+  const box = h("input", { type: "checkbox", checked: !!status.inlineMenu });
+  box.addEventListener("change", () => {
+    const enabled = box.checked;
+    // Ask right away, inside the click (Firefox allows it only then).
+    const granted = enabled ? browser.permissions.request({ origins: ALL_SITES }) : Promise.resolve(true);
+    void (async () => {
+      try {
+        if (!(await granted)) throw new Error("Suggestions need access to websites. Nothing was changed.");
+        const next = await send({ type: "setInlineMenu", enabled });
+        box.checked = !!next.inlineMenu;
+        say(next.inlineMenu ? "Suggestions on. Reload open pages to see them." : "Suggestions off");
+      } catch (e) {
+        box.checked = false;
+        say(e instanceof Error ? e.message : String(e), true);
+      }
+    })();
+  });
+  return h(
+    "label",
+    { class: "switch" },
+    box,
+    h("span", {}, "Suggest logins when I click a login field"),
+  );
 }
 
 /** Sign out, with an inline confirmation (dialogs close the popup in some browsers). */
@@ -323,6 +353,7 @@ async function showVault(status: Status) {
     heading,
     list,
     toast,
+    inlineSwitch(status, say),
     h("footer", {}, autoLock, signOutControl()),
   );
   search.focus();

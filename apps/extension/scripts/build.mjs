@@ -26,7 +26,7 @@ export function manifest(target) {
     description: "Fill and copy logins from your self-hosted Keyhold vault.",
     icons: { 32: "icons/32.png", 64: "icons/64.png", 128: "icons/128.png" },
     action: {
-      default_popup: "popup.html",
+      default_popup: "popup/popup.html",
       default_title: "Keyhold",
       default_icon: { 32: "icons/32.png", 64: "icons/64.png" },
     },
@@ -34,7 +34,12 @@ export function manifest(target) {
     // button on that page. No access to sites otherwise.
     permissions: ["activeTab", "scripting", "storage", "idle"],
     // Your server's address is asked for when you sign in, for that host only.
+    // All sites are asked for only if you turn on suggestions in login fields.
     optional_host_permissions: ["https://*/*", "http://*/*"],
+    // The suggestion box is an extension page shown in an iframe on web pages.
+    web_accessible_resources: [
+      { resources: ["menu/menu.html", "assets/*", "icons/*"], matches: ["https://*/*", "http://*/*"] },
+    ],
     commands: {
       _execute_action: { suggested_key: { default: "Alt+Shift+K" }, description: "Open Keyhold" },
     },
@@ -62,10 +67,10 @@ const quiet = { logLevel: "warn", configFile: false };
 
 rmSync(dist, { recursive: true, force: true });
 
-// Popup (HTML page + its script and CSS) and the icons from public/.
+// Pages (popup, suggestion box) with their scripts and CSS, and the icons from public/.
 await build({
   ...quiet,
-  root: join(root, "src/popup"),
+  root: join(root, "src"),
   base: "./",
   publicDir: join(root, "public"),
   build: {
@@ -73,7 +78,7 @@ await build({
     emptyOutDir: true,
     target: "es2022",
     modulePreload: { polyfill: false },
-    rollupOptions: { input: join(root, "src/popup/popup.html") },
+    rollupOptions: { input: [join(root, "src/popup/popup.html"), join(root, "src/menu/menu.html")] },
   },
 });
 
@@ -91,6 +96,23 @@ await build({
       formats: ["iife"],
       name: "keyholdBackground",
       fileName: () => "background.js",
+    },
+  },
+});
+
+// Content script for suggestion boxes: also one classic script.
+await build({
+  ...quiet,
+  publicDir: false,
+  build: {
+    outDir: chromium,
+    emptyOutDir: false,
+    target: "es2022",
+    lib: {
+      entry: join(root, "src/content/inline.ts"),
+      formats: ["iife"],
+      name: "keyholdInline",
+      fileName: () => "inline.js",
     },
   },
 });

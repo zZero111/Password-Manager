@@ -1,7 +1,21 @@
 import browser, { type Runtime } from "webextension-polyfill";
-import { AUTO_LOCK_CHOICES, AUTO_LOCK_NEVER, type Reply, type Request, type Responses } from "../shared/messages";
+import {
+  AUTO_LOCK_CHOICES,
+  AUTO_LOCK_NEVER,
+  type ContentRequest,
+  INLINE_MAX_ROWS,
+  type InlineOpenReply,
+  type MenuRequest,
+  type MenuResponses,
+  type Reply,
+  type Request,
+  type Responses,
+  type Status,
+  type ToContent,
+} from "../shared/messages";
 import { Controller, describeError } from "./controller";
 import { fillPage } from "./fill";
+import { InlineSessions } from "./inline";
 import { pageSite, siteLabel } from "./match";
 import { idbStorage } from "./storage";
 
@@ -18,6 +32,8 @@ function browserName(): string {
   return "Chromium";
 }
 
+const inline = new InlineSessions();
+
 /**
  * While unlocked, keep the background alive so the auto-lock timer (not the
  * browser's ~30 s idle shutdown) decides when to Lock. Calling an extension API
@@ -29,6 +45,7 @@ function onUnlockedChange(unlocked: boolean) {
   clearInterval(keepAlive);
   keepAlive = undefined;
   if (unlocked) keepAlive = setInterval(() => void browser.runtime.getPlatformInfo(), 20_000);
+  else inline.clear();
 }
 
 const controller = new Controller({
@@ -43,6 +60,57 @@ void browser.storage.local.get("autoLockMinutes").then(({ autoLockMinutes }) => 
     controller.setAutoLockMinutes(autoLockMinutes);
   }
 });
+
+// ── Suggestion boxes in login fields (opt-in) ──────────────────────────
+//
+// Off by default: showing them needs a content script on every site, so the
+// person turns it on in the popup, which asks the browser for that access.
+
+const INLINE_SCRIPT_ID = "keyhold-inline";
+const ALL_SITES = ["https://*/*", "http://*/*"];
+let inlineEnabled = false;
+
+/** Register or unregister the content script to match the setting and the granted access. */
+async function syncInlineScript(): Promise<boolean> {
+  const { inlineMenu } = await browser.storage.local.get("inlineMenu");
+  const granted = await browser.permissions.contains({ origins: ALL_SITES });
+  const want = inlineMenu === true && granted;
+  const registered = await browser.scripting.getRegisteredContentScripts({ ids: [INLINE_SCRIPT_ID] });
+  if (want && registered.length === 0) {
+    await browser.scripting.registerContentScripts([
+      { id: INLINE_SCRIPT_ID, js: ["inline.js"], matches: ALL_SITES, runAt: "document_idle", allFrames: false },
+    ]);
+  } else if (!want && registered.length > 0) {
+    await browser.scripting.unregisterContentScripts({ ids: [INLINE_SCRIPT_ID] });
+  }
+  inlineEnabled = want;
+  return want;
+}
+const inlineReady = syncInlineScript().catch((e: unknown) => {
+  console.warn("Keyhold: couldn't set up suggestion boxes", e);
+  return false;
+});
+browser.runtime.onStartup.addListener(() => void syncInlineScript());
+browser.runtime.onInstalled.addListener(() => void syncInlineScript());
+browser.permissions.onRemoved.addListener(() => void syncInlineScript());
+
+async function setInlineMenu(enabled: boolean): Promise<void> {
+  await browser.storage.local.set({ inlineMenu: enabled });
+  if (enabled && !(await browser.permissions.contains({ origins: ALL_SITES }))) {
+    await browser.storage.local.set({ inlineMenu: false });
+    throw new Error("Keyhold needs access to websites to show suggestions in login fields.");
+  }
+  await syncInlineScript();
+  // Turning it off gives the site access back. (The server works without it.)
+  if (!enabled) await browser.permissions.remove({ origins: ALL_SITES }).catch(() => false);
+}
+
+async function withInline(status: Status): Promise<Status> {
+  await inlineReady;
+  return { ...status, inlineMenu: inlineEnabled };
+}
+
+// ── Popup requests ─────────────────────────────────────────────────────
 
 async function tabUrl(tabId: number | undefined): Promise<string | undefined> {
   if (tabId === undefined) return undefined;
@@ -82,16 +150,16 @@ async function fill(id: string, tabId: number): Promise<Responses["fill"]> {
 async function handle(req: Request): Promise<Responses[Request["type"]]> {
   switch (req.type) {
     case "status":
-      return controller.status();
+      return withInline(await controller.status());
     case "signIn":
-      return controller.signIn(req.serverUrl, req.email, req.password);
+      return withInline(await controller.signIn(req.serverUrl, req.email, req.password));
     case "unlock":
-      return controller.unlock(req.password);
+      return withInline(await controller.unlock(req.password));
     case "lock":
       controller.lock();
-      return controller.status();
+      return withInline(await controller.status());
     case "signOut":
-      return controller.signOut();
+      return withInline(await controller.signOut());
     case "list": {
       const url = await tabUrl(req.tabId);
       const site = url ? pageSite(url) : null;
@@ -105,20 +173,76 @@ async function handle(req: Request): Promise<Responses[Request["type"]]> {
       if (!(AUTO_LOCK_CHOICES as readonly number[]).includes(req.minutes)) throw new Error("Unsupported auto-lock delay");
       controller.setAutoLockMinutes(req.minutes);
       await browser.storage.local.set({ autoLockMinutes: req.minutes });
-      return controller.status();
+      return withInline(await controller.status());
+    case "setInlineMenu":
+      await setInlineMenu(req.enabled);
+      return withInline(await controller.status());
   }
 }
 
-const POPUP_URL = browser.runtime.getURL("popup.html");
+// ── Content script and suggestion box requests ─────────────────────────
 
-browser.runtime.onMessage.addListener((message: unknown, sender: Runtime.MessageSender) => {
-  // Only our own popup may talk to the background: never a content script or a page.
-  if (sender.id !== browser.runtime.id || !sender.url?.startsWith(POPUP_URL)) return undefined;
-  return handle(message as Request).then(
+async function handleContent(req: ContentRequest, tabId: number, pageUrl: string): Promise<InlineOpenReply> {
+  if (req.type !== "inlineOpen" || !inlineEnabled || !pageSite(pageUrl)) return { show: false };
+  const status = await controller.status();
+  if (status.phase === "signedOut") return { show: false };
+  if (status.phase === "locked") {
+    return { show: true, locked: true, rows: 0, token: inline.open({ tabId, url: pageUrl, field: req.field }) };
+  }
+  const items = (await controller.inlineSuggestions(pageUrl)) ?? [];
+  if (items.length === 0) return { show: false };
+  return {
+    show: true,
+    locked: false,
+    rows: Math.min(items.length, INLINE_MAX_ROWS),
+    token: inline.open({ tabId, url: pageUrl, field: req.field }),
+  };
+}
+
+async function handleMenu(req: MenuRequest, tabId: number | undefined): Promise<MenuResponses[MenuRequest["type"]]> {
+  const ctx = inline.get(req.token, tabId);
+  if (!ctx) throw new Error("This suggestion box has expired. Click the field again.");
+  if (req.type === "inlineList") {
+    const items = await controller.inlineSuggestions(ctx.url);
+    if (!items) return { locked: true };
+    const site = pageSite(ctx.url);
+    return { locked: false, items, site: site ? siteLabel(site) : "" };
+  }
+  // inlineFill: credentialsFor refuses unless the Login is saved for this page's site.
+  const { username, password } = await controller.credentialsFor(req.id, ctx.url);
+  const msg: ToContent = { type: "inlineDoFill", token: req.token, origin: new URL(ctx.url).origin, username, password };
+  const result = (await browser.tabs.sendMessage(ctx.tabId, msg, { frameId: 0 })) as Responses["fill"] | null;
+  inline.close(req.token);
+  if (!result) {
+    throw new Error("Keyhold didn't fill: the suggestion box wasn't fully visible, or the page changed. Click the field again.");
+  }
+  return result;
+}
+
+const POPUP_URL = browser.runtime.getURL("popup/popup.html");
+const MENU_URL = browser.runtime.getURL("menu/menu.html");
+const EXTENSION_ORIGIN = new URL(browser.runtime.getURL("")).origin;
+
+const reply = (work: Promise<unknown>) =>
+  work.then(
     (value): Reply<unknown> => ({ ok: true, value }),
     (e: unknown): Reply<unknown> => ({ ok: false, error: describeError(e) }),
   );
+
+browser.runtime.onMessage.addListener((message: unknown, sender: Runtime.MessageSender) => {
+  if (sender.id !== browser.runtime.id || !sender.url) return undefined;
+  // Our popup: everything it shows.
+  if (sender.url.startsWith(POPUP_URL)) return reply(handle(message as Request));
+  // The suggestion box page, inside a tab: only with the token for that tab.
+  if (sender.url.startsWith(MENU_URL)) return reply(handleMenu(message as MenuRequest, sender.tab?.id));
+  // Our content script, in the top frame of a web page: may only ask to open a box.
+  if (sender.tab?.id !== undefined && sender.frameId === 0 && !sender.url.startsWith(EXTENSION_ORIGIN)) {
+    return reply(handleContent(message as ContentRequest, sender.tab.id, sender.url));
+  }
+  return undefined;
 });
+
+browser.tabs.onRemoved.addListener((tabId) => inline.closeTab(tabId));
 
 // Lock when the computer's screen is locked (unless auto-lock is Never), and before the browser suspends us.
 browser.idle.onStateChanged.addListener((state) => {

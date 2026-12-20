@@ -66,6 +66,16 @@ The server **cannot** see item names, usernames, passwords, URLs, notes or folde
   List, private suffixes included), never from an `https://` Login into an `http://` page, and the page's origin
   is re-checked inside the frame right before filling. Only the extension's own popup may ask the background for
   secrets.
+- Optional suggestion boxes in login fields, off by default. Turning them on requests `https://*/*` and
+  `http://*/*` and registers a content script (top frame only); turning them off unregisters it and removes
+  that permission. The content script may only ask "should a box open here?"; the background answers from the
+  sender tab's URL as the browser reports it, and returns a one-time token tied to that tab. The box is an
+  extension page (`menu/menu.html`, web-accessible) in an iframe inside a closed shadow root. It lists names and
+  usernames only, for Logins matching the page's site. Fill needs a trusted click in the box; the background
+  re-checks the Login against the tab URL and sends credentials only to that tab's top frame, where the content
+  script fills only if the token is current, the origin still matches, and the box has been on screen ≥400 ms,
+  fully opaque, unfiltered, unclipped and topmost at several points (`elementFromPoint`). Sign-up
+  (`new-password`) and `one-time-code` fields are skipped.
 
 ## Server hardening
 

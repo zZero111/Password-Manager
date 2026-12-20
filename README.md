@@ -124,5 +124,5 @@ pnpm typecheck
 
 ## Not (yet) included
 
-Automatic (no-click) autofill and saving new logins from the browser, passkeys, sharing between users, file attachments, emergency access, biometric
+Filling without a click and saving new logins from the browser, passkeys, sharing between users, file attachments, emergency access, biometric
 unlock. The core and sync protocol are designed so these can be added without changing the encryption format.

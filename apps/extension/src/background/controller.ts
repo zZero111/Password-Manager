@@ -10,7 +10,7 @@ import {
   parseTotp,
   totpCode,
 } from "@pm/core";
-import type { ItemSummary, SecretField, Status } from "../shared/messages";
+import type { InlineItem, ItemSummary, SecretField, Status } from "../shared/messages";
 import { DEFAULT_AUTO_LOCK_MINUTES } from "../shared/messages";
 import { AutoLock } from "./autolock";
 import { itemMatchesPage } from "./match";
@@ -203,6 +203,18 @@ export class Controller {
       throw new Error("This Login isn't saved for this website, so Keyhold won't fill it here.");
     }
     return { username: login.username, password: login.password };
+  }
+
+  /**
+   * What the suggestion box offers on `pageUrl`: only Logins saved for that
+   * site, and no secrets (names and usernames). Null while Locked.
+   */
+  async inlineSuggestions(pageUrl: string): Promise<InlineItem[] | null> {
+    if (!this.current()) return null;
+    const items = await this.list("", pageUrl);
+    return items
+      .filter((i) => i.matchesPage && (i.hasPassword || i.username))
+      .map(({ id, name, username }) => ({ id, name, username }));
   }
 
   // ── internals ──────────────────────────────────────────────────────
