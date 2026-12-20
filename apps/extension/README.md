@@ -15,15 +15,19 @@ What it does:
   field and a small Keyhold box appears under it with your logins for that site. Click one to fill it. If
   Keyhold is locked, the box offers to unlock.
 
-### Turning on suggestions in login fields
+- **Offer to save** (same switch): after you create an account, sign in or change a password on a website, a
+  Keyhold box in the corner offers to save the login, or to update the password of one you already have. The
+  old password stays in the item's history. Nothing is saved until you click.
 
-Open the Keyhold popup, unlock, and tick **Suggest logins when I click a login field** at the bottom. The
+### Turning on suggestions and saving
+
+Open the Keyhold popup, unlock, and tick **Suggest and save logins on websites** at the bottom. The
 browser asks whether Keyhold may access your data on all websites; click **Allow**. That access is needed
 because the box has to appear on every site you log in to. Reload pages that were already open.
 
-Untick it to turn suggestions off again; Keyhold then gives that access back.
+Untick it to turn both off again; Keyhold then gives that access back.
 
-Cards and secure notes aren't shown, and you can't add or edit items here yet. Use the app for that.
+Cards and secure notes aren't shown, and you can't edit items here. Use the app for that.
 
 ## Build
 
@@ -98,7 +102,7 @@ the same add-on. The add-on id (`keyhold-extension@zzero111`, set in `scripts/bu
   simply locked.
 - **Few permissions**: Keyhold can only touch a page after you click its button on that page (`activeTab`), and
   it asks for access to your server's address only, when you sign in. Access to all websites is asked for only
-  if you turn on suggestions in login fields.
+  if you turn on suggesting and saving logins.
 - **No fills on lookalike sites**: a login fills only on its own site, matched by registrable domain using the
   Public Suffix List. A login for `example.com` fills on `login.example.com`, but not on `example.com.evil.net`,
   `examp1e.com` or someone else's `github.io` site. A login saved with `https://` never fills on a plain
@@ -117,6 +121,10 @@ Limits to know about:
   prefer **Fill**.
 - Login forms inside a frame from another website (some banks do this) aren't filled. Copy the password
   instead.
+- The offer to save appears once no password field is left on the page. Sites that keep showing one after you
+  sign up don't trigger it, and neither do sign-up forms inside a frame. If Keyhold is locked, it asks only
+  after a sign-up or password change, because it can't tell which logins you already have.
+- "Not now" is remembered for that site and username until the browser closes or stops the extension.
 - Suggestion boxes appear in the page itself, not inside frames, so logins inside a frame (even from the same
   site) don't get one. Use **Fill** in the popup there.
 - A new sign-in from the extension shows up as its own device in the app (“Keyhold extension (Firefox)” etc.).

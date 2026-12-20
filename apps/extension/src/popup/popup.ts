@@ -162,10 +162,10 @@ function hostOf(url: string | undefined): string {
   }
 }
 
-/** Every website, for the suggestion boxes (asked for only when they're turned on). */
+/** Every website, for suggesting and saving logins (asked for only when that's turned on). */
 const ALL_SITES = ["https://*/*", "http://*/*"];
 
-/** "Suggest logins in login fields" switch: off by default because it needs access to every site. */
+/** "Suggest and save logins on websites" switch: off by default because it needs access to every site. */
 function inlineSwitch(status: Status, say: (text: string, isError?: boolean) => void): HTMLElement {
   const box = h("input", { type: "checkbox", checked: !!status.inlineMenu });
   box.addEventListener("change", () => {
@@ -174,10 +174,10 @@ function inlineSwitch(status: Status, say: (text: string, isError?: boolean) => 
     const granted = enabled ? browser.permissions.request({ origins: ALL_SITES }) : Promise.resolve(true);
     void (async () => {
       try {
-        if (!(await granted)) throw new Error("Suggestions need access to websites. Nothing was changed.");
+        if (!(await granted)) throw new Error("This needs access to websites. Nothing was changed.");
         const next = await send({ type: "setInlineMenu", enabled });
         box.checked = !!next.inlineMenu;
-        say(next.inlineMenu ? "Suggestions on. Reload open pages to see them." : "Suggestions off");
+        say(next.inlineMenu ? "Turned on. Reload pages that are already open." : "Turned off");
       } catch (e) {
         box.checked = false;
         say(e instanceof Error ? e.message : String(e), true);
@@ -188,7 +188,7 @@ function inlineSwitch(status: Status, say: (text: string, isError?: boolean) => 
     "label",
     { class: "switch" },
     box,
-    h("span", {}, "Suggest logins when I click a login field"),
+    h("span", {}, "Suggest and save logins on websites"),
   );
 }
 
@@ -198,9 +198,12 @@ function signOutControl(): HTMLElement {
   const ask = h("button", {
     class: "link",
     type: "button",
-    onclick: () => {
+    onclick: async () => {
+      const status = await send({ type: "status" }).catch(() => null);
       wrap.replaceChildren(
-        h("span", { class: "muted" }, "Erase this browser's copy? "),
+        status?.pending
+          ? h("span", { class: "error" }, "Logins saved here haven't reached your server yet and will be lost. ")
+          : h("span", { class: "muted" }, "Erase this browser's copy? "),
         h(
           "button",
           {

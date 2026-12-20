@@ -2,6 +2,8 @@ import browser, { type Runtime } from "webextension-polyfill";
 import { fillPage } from "../background/fill";
 import { type FieldKind, classifyField } from "../shared/fields";
 import type { FillResult, InlineOpenReply, Reply, ToContent } from "../shared/messages";
+import { important, makeBox } from "./box";
+import { closeSavePrompt, startSavePrompts } from "./save";
 
 // Keyhold's suggestion box. Runs only when the person has turned suggestions
 // on, in the top frame of http(s) pages, in the extension's isolated world.
@@ -49,10 +51,6 @@ function kindOf(target: EventTarget | null): { el: HTMLInputElement; kind: Field
   return kind ? { el: target, kind } : null;
 }
 
-function important(el: HTMLElement, styles: Record<string, string>) {
-  for (const [k, v] of Object.entries(styles)) el.style.setProperty(k, v, "important");
-}
-
 function place(o: Open) {
   const r = o.field.getBoundingClientRect();
   if (r.width === 0 && r.height === 0) return close();
@@ -87,38 +85,7 @@ async function show(el: HTMLInputElement, kind: FieldKind) {
   // Header and its border, the rows, the list padding and the box border.
   const height = locked ? LOCKED_HEIGHT : HEADER_HEIGHT + 1 + rows * ROW_HEIGHT + 6 + 2;
 
-  const host = document.createElement("keyhold-suggestions");
-  important(host, {
-    all: "initial",
-    position: "fixed",
-    "z-index": "2147483647",
-    display: "block",
-    width: `${WIDTH}px`,
-    height: `${height}px`,
-    opacity: "1",
-    visibility: "visible",
-    "pointer-events": "auto",
-    margin: "0",
-    padding: "0",
-    border: "0",
-    transform: "none",
-    filter: "none",
-  });
-  const shadow = host.attachShadow({ mode: "closed" });
-  const frame = document.createElement("iframe");
-  frame.src = browser.runtime.getURL(`menu/menu.html?token=${token}`);
-  frame.setAttribute("title", "Keyhold suggestions");
-  frame.setAttribute("allowtransparency", "true");
-  important(frame, {
-    width: "100%",
-    height: "100%",
-    border: "0",
-    "border-radius": "8px",
-    "box-shadow": "0 6px 24px rgba(0,0,0,.25)",
-    background: "transparent",
-    "color-scheme": "normal",
-  });
-  shadow.append(frame);
+  const host = makeBox("keyhold-suggestions", `menu/menu.html?token=${token}`, "Keyhold suggestions", WIDTH, height);
   document.documentElement.append(host);
   open = { host, field: el, token, shownAt: Date.now() };
   place(open);
@@ -154,6 +121,10 @@ browser.runtime.onMessage.addListener((message: unknown, sender: Runtime.Message
   const msg = message as ToContent;
   if (msg.type === "inlineClose") {
     close();
+    return Promise.resolve(null);
+  }
+  if (msg.type === "saveClose") {
+    closeSavePrompt();
     return Promise.resolve(null);
   }
   if (msg.type !== "inlineDoFill") return undefined;
@@ -228,3 +199,5 @@ document.addEventListener(
 
 window.addEventListener("scroll", () => open && place(open), { capture: true, passive: true });
 window.addEventListener("resize", () => open && place(open), { passive: true });
+
+startSavePrompts();

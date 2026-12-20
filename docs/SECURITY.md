@@ -66,6 +66,13 @@ The server **cannot** see item names, usernames, passwords, URLs, notes or folde
   List, private suffixes included), never from an `https://` Login into an `http://` page, and the page's origin
   is re-checked inside the frame right before filling. Only the extension's own popup may ask the background for
   secrets.
+- The same optional setting offers to save submitted logins. On a trusted submit, button click or Enter, the
+  content script sends the form's username and password to the background, which keeps them in memory only: one
+  per tab, for at most 5 minutes, dropped on lock and when the tab closes. The "Save?" box (`save/save.html`)
+  is another extension page in a closed shadow root with a one-time token tied to the tab; it gets the site and
+  username, never the password. Saving takes a trusted click, records the origin the browser reported at
+  submission, and updates only a Login matching that site and username. Nothing is captured on the Keyhold
+  Server's own origin (the Master password) or while signed out.
 - Optional suggestion boxes in login fields, off by default. Turning them on requests `https://*/*` and
   `http://*/*` and registers a content script (top frame only); turning them off unregisters it and removes
   that permission. The content script may only ask "should a box open here?"; the background answers from the
