@@ -1,0 +1,62 @@
+form,
+.message {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+}
+.title {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.row {
+  display: grid;
+  grid-template-columns: 70px 1fr;
+  align-items: center;
+  color: var(--muted);
+  font-size: 12px;
+}
+.row span {
+  color: var(--fg);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row input {
+  font: inherit;
+  font-size: 13px;
+  min-width: 0;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 7px;
+}
+.buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+}
+.buttons button {
+  font: inherit;
+  font-weight: 600;
+  border-radius: 6px;
+  padding: 5px 14px;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--fg);
+}
+.buttons button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+}
+form .error,
+.message .error {
+  padding: 0;
+}

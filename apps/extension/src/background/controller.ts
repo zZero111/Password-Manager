@@ -7,13 +7,14 @@ import {
   type VaultStorage,
   VaultSession,
   WrongPasswordError,
+  newItemData,
   parseTotp,
   totpCode,
 } from "@pm/core";
-import type { InlineItem, ItemSummary, SecretField, Status } from "../shared/messages";
+import type { InlineItem, ItemSummary, SaveAction, SecretField, Status } from "../shared/messages";
 import { DEFAULT_AUTO_LOCK_MINUTES } from "../shared/messages";
 import { AutoLock } from "./autolock";
-import { itemMatchesPage } from "./match";
+import { itemMatchesPage, pageSite, siteLabel } from "./match";
 
 export interface ControllerOptions {
   storage: VaultStorage;
@@ -91,6 +92,7 @@ export class Controller {
       email: stored.email,
       serverUrl: stored.serverUrl,
       autoLockMinutes,
+      pending: Object.keys(stored.pending).length,
       disconnected: stored.token === null,
       notice: this.takeNotice(),
     };
@@ -217,7 +219,55 @@ export class Controller {
       .map(({ id, name, username }) => ({ id, name, username }));
   }
 
+  /** What saving a login submitted on `pageUrl` would do. Null while Locked. */
+  async saveAction(pageUrl: string, username: string, password: string): Promise<SaveAction | null> {
+    if (!this.current()) return null;
+    const found = await this.findSaved(pageUrl, username, password);
+    if (found === "same") return { action: "none" };
+    return found ? { action: "update", name: found.name } : { action: "new" };
+  }
+
+  /**
+   * Save a login submitted on `pageUrl`: a new Login, or a new password for the
+   * one with that username (the old password stays in its Secret history).
+   */
+  async saveLogin(pageUrl: string, username: string, password: string): Promise<{ updated: boolean; name: string }> {
+    const session = this.require();
+    const site = pageSite(pageUrl);
+    if (!site) throw new Error("Keyhold can't save logins for this page.");
+    const found = await this.findSaved(pageUrl, username, password);
+    if (found === "same") return { updated: true, name: siteLabel(site) };
+    let name: string;
+    if (found) {
+      name = found.name;
+      await session.save({ ...found, login: { ...found.login!, password } }, found.id);
+    } else {
+      name = siteLabel(site);
+      const data = newItemData("login");
+      data.name = name;
+      data.login = { username: username.trim(), password, totp: "", uris: [new URL(pageUrl).origin] };
+      await session.save(data);
+    }
+    // Saved on this Device either way; if the Server can't be reached it syncs later.
+    void this.syncNow();
+    return { updated: found !== null, name };
+  }
+
   // ── internals ──────────────────────────────────────────────────────
+
+  /**
+   * The page's saved Login this submission belongs to: "same" if its password is
+   * already saved, the Login if the password differs, null if it's a new one.
+   */
+  private async findSaved(pageUrl: string, username: string, password: string): Promise<VaultItem | "same" | null> {
+    const { items } = await this.require().list();
+    const here = items.filter((i) => i.type === "login" && i.login && itemMatchesPage(i.login.uris, pageUrl));
+    const u = username.trim().toLowerCase();
+    // Without a username (a change-password form), only an unambiguous Login can be meant.
+    const mine = u ? here.filter((i) => i.login!.username.trim().toLowerCase() === u) : here;
+    if (mine.some((i) => i.login!.password === password)) return "same";
+    return (u || mine.length === 1 ? mine[0] : null) ?? null;
+  }
 
   private async login(id: string): Promise<VaultItem> {
     const item = await this.require().get(id);

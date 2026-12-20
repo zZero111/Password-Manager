@@ -34,11 +34,11 @@ export function manifest(target) {
     // button on that page. No access to sites otherwise.
     permissions: ["activeTab", "scripting", "storage", "idle"],
     // Your server's address is asked for when you sign in, for that host only.
-    // All sites are asked for only if you turn on suggestions in login fields.
+    // All sites are asked for only if you turn on suggesting and saving logins.
     optional_host_permissions: ["https://*/*", "http://*/*"],
     // The suggestion box is an extension page shown in an iframe on web pages.
     web_accessible_resources: [
-      { resources: ["menu/menu.html", "assets/*", "icons/*"], matches: ["https://*/*", "http://*/*"] },
+      { resources: ["menu/menu.html", "save/save.html", "assets/*", "icons/*"], matches: ["https://*/*", "http://*/*"] },
     ],
     commands: {
       _execute_action: { suggested_key: { default: "Alt+Shift+K" }, description: "Open Keyhold" },
@@ -78,7 +78,7 @@ await build({
     emptyOutDir: true,
     target: "es2022",
     modulePreload: { polyfill: false },
-    rollupOptions: { input: [join(root, "src/popup/popup.html"), join(root, "src/menu/menu.html")] },
+    rollupOptions: { input: [join(root, "src/popup/popup.html"), join(root, "src/menu/menu.html"), join(root, "src/save/save.html")] },
   },
 });
 

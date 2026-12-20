@@ -12,13 +12,13 @@ export interface Status {
   email?: string;
   serverUrl?: string;
   autoLockMinutes: number;
-  /** Unsynced local changes (always 0 for now: the extension does not edit Items). */
+  /** Changes saved here that haven't reached the Server yet. */
   pending?: number;
   /** The Server no longer accepts this Device; sign in again to sync. */
   disconnected?: boolean;
   /** One-off explanation shown on the next screen (e.g. why the vault was erased). */
   notice?: string;
-  /** Suggestion boxes in login fields are on (setting on and site access granted). */
+  /** Suggesting and saving logins on websites is on (setting on and site access granted). */
   inlineMenu?: boolean;
 }
 
@@ -69,8 +69,27 @@ export interface Responses {
 
 // ── Suggestion box ("inline menu") ───────────────────────────────────────
 
-/** From the content script, when a login field is focused or clicked. */
-export type ContentRequest = { type: "inlineOpen"; field: FieldKind };
+/** From the content script. */
+export type ContentRequest =
+  /** A login field was focused or clicked. */
+  | { type: "inlineOpen"; field: FieldKind }
+  /** A form with a password was submitted. */
+  | { type: "saveCapture"; username: string; password: string; isNew: boolean }
+  /** The username step of a two-step sign-in was submitted. */
+  | { type: "saveUsername"; username: string }
+  /** Is a submitted login waiting in this tab? */
+  | { type: "savePending" }
+  /** The login seems to have worked: should "Save?" be shown? */
+  | { type: "savePrompt" };
+
+export interface ContentResponses {
+  inlineOpen: InlineOpenReply;
+  saveCapture: { held: boolean };
+  saveUsername: null;
+  savePending: { pending: boolean };
+  savePrompt: { show: false } | { show: true; token: string };
+}
+
 export type InlineOpenReply = { show: false } | { show: true; token: string; locked: boolean; rows: number };
 
 export interface InlineItem {
@@ -79,18 +98,30 @@ export interface InlineItem {
   username: string;
 }
 
-/** From the suggestion box page (an extension page in an iframe). */
-export type MenuRequest = { type: "inlineList"; token: string } | { type: "inlineFill"; token: string; id: string };
+/** What saving a submitted login would do. */
+export type SaveAction = { action: "new" } | { action: "update"; name: string } | { action: "none" };
+
+/** From the suggestion box and "Save?" pages (extension pages in an iframe). */
+export type MenuRequest =
+  | { type: "inlineList"; token: string }
+  | { type: "inlineFill"; token: string; id: string }
+  | { type: "saveInfo"; token: string }
+  | { type: "saveConfirm"; token: string; username: string }
+  | { type: "saveDismiss"; token: string };
 
 export interface MenuResponses {
   inlineList: { locked: true } | { locked: false; items: InlineItem[]; site: string };
   inlineFill: FillResult;
+  saveInfo: { locked: true; site: string } | ({ locked: false; site: string; username: string } & SaveAction);
+  saveConfirm: { updated: boolean; name: string };
+  saveDismiss: null;
 }
 
 /** From the background to the content script. */
 export type ToContent =
   | { type: "inlineDoFill"; token: string; origin: string; username: string; password: string }
-  | { type: "inlineClose" };
+  | { type: "inlineClose" }
+  | { type: "saveClose" };
 
 /** Most suggestions shown in one box. */
 export const INLINE_MAX_ROWS = 5;

@@ -228,6 +228,47 @@ describe("Controller lock / unlock", () => {
     expect(await c.inlineSuggestions("https://github.com/login")).toBeNull();
   });
 
+  it("saves a submitted login and syncs it to other Devices", async () => {
+    const c = make(new MemoryStorage());
+    await c.signIn(url, EMAIL, PASSWORD);
+    const page = "https://signup.shop.example/join?step=2";
+    expect(await c.saveAction(page, "new@me.test", "fresh-pass")).toEqual({ action: "new" });
+    expect(await c.saveLogin(page, " new@me.test ", "fresh-pass")).toEqual({ updated: false, name: "shop.example" });
+    expect(await c.saveAction(page, "NEW@me.test", "fresh-pass")).toEqual({ action: "none" });
+    await vi.waitFor(async () => expect((await c.status()).pending).toBe(0));
+
+    const other = make(new MemoryStorage());
+    await other.signIn(url, EMAIL, PASSWORD);
+    const [saved] = await other.list("shop.example");
+    expect(saved).toMatchObject({ username: "new@me.test", uri: "https://signup.shop.example", matchesPage: false });
+    expect(await other.secret(saved!.id, "password")).toBe("fresh-pass");
+  });
+
+  it("updates the password of an existing login, keeping the old one in its history", async () => {
+    const storage = new MemoryStorage();
+    const c = make(storage);
+    await c.signIn(url, EMAIL, PASSWORD);
+    const page = "https://github.com/settings";
+    expect(await c.saveAction(page, "Octo", SECRET)).toEqual({ action: "none" });
+    expect(await c.saveAction(page, "octo", "changed")).toEqual({ action: "update", name: "GitHub" });
+    // A change-password form has no username; the site's only Login is meant.
+    expect(await c.saveAction(page, "", "changed")).toEqual({ action: "update", name: "GitHub" });
+    expect(await c.saveAction(page, "someone-else", "changed")).toEqual({ action: "new" });
+    // A lookalike site never touches it.
+    expect(await c.saveAction("https://github.com.evil.net/", "octo", "changed")).toEqual({ action: "new" });
+
+    expect(await c.saveLogin(page, "octo", "changed")).toEqual({ updated: true, name: "GitHub" });
+    const items = await c.list("github");
+    expect(items).toHaveLength(1);
+    expect(await c.secret(items[0]!.id, "password")).toBe("changed");
+    expect(await c.secret(items[0]!.id, "totp")).toMatch(/^\d{6}$/);
+    const session = await VaultSession.unlock(storage, PASSWORD);
+    expect((await session.get(items[0]!.id))!.secretHistory[0]).toMatchObject({ value: SECRET });
+    c.lock();
+    expect(await c.saveAction(page, "octo", "x")).toBeNull();
+    await expect(c.saveLogin(page, "octo", "x")).rejects.toThrow(/locked/);
+  });
+
   it("fills only on the Login's own site", async () => {
     const storage = new MemoryStorage();
     const c = make(storage);
