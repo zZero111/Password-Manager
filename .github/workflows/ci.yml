@@ -16,6 +16,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm --filter @pm/extension build
 
   smoke:
     # UI smoke test: built app + a real throwaway Server, driven by Chromium (tracing off).
